@@ -9,7 +9,7 @@ from sklearn.ensemble import RandomForestClassifier
 # ==========================================
 # PAGE CONFIG
 # ==========================================
-st.set_page_config(page_title="UBA Suspicious Login System", page_icon=", layout="wide")
+st.set_page_config(page_title="UBA Suspicious Login System"", page_icon=", layout="wide")
 
 # ==========================================
 # 1. DATABASE SETUP (SQLite)
