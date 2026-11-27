@@ -9,7 +9,7 @@ from sklearn.ensemble import RandomForestClassifier
 # ==========================================
 # PAGE CONFIG
 # ==========================================
-st.set_page_config(page_title="UBA Suspicious Login System", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="UBA Suspicious Login System", page_icon=", layout="wide")
 
 # ==========================================
 # 1. DATABASE SETUP (SQLite)
@@ -128,10 +128,10 @@ st.title("🛡️ Suspicious Login Activity Classification System")
 st.markdown("**User Behavior Analytics (UBA) | Random Forest Classifier & SQLite Database**")
 
 tab1, tab2, tab3, tab4 = st.tabs([
-    "🔍 Single Login Analyzer",
-    "📂 Batch CSV Log Scanner",
-    "🗄️ SQL Database Logs",
-    "📊 Analytics Dashboard"
+    " Single Login Analyzer",
+    " Batch CSV Log Scanner",
+    " SQL Database Logs",
+    " Analytics Dashboard"
 ])
 
 # --- TAB 1: SINGLE LOGIN ANALYZER ---
@@ -157,7 +157,7 @@ with tab1:
             encryption = st.selectbox("Encryption Used", options=cat_options["encryption_used"])
             browser = st.selectbox("Browser Type", options=cat_options["browser_type"])
             
-        submitted = st.form_submit_button("🚀 Classify & Save to Database", use_container_width=True)
+        submitted = st.form_submit_button(" Classify & Save to Database", use_container_width=True)
         
     if submitted:
         input_dict = {
@@ -189,9 +189,9 @@ with tab1:
         
         st.divider()
         if pred == 1:
-            st.error(f"🚨 **ALERT: {label} DETECTED!** (Confidence: {proba:.2f}%) — *Logged to SQLite Database*")
+            st.error(f" **ALERT: {label} DETECTED!** (Confidence: {proba:.2f}%) — *Logged to SQLite Database*")
         else:
-            st.success(f"✅ **STATUS: {label}** (Confidence: {proba:.2f}%) — *Logged to SQLite Database*")
+            st.success(f" **STATUS: {label}** (Confidence: {proba:.2f}%) — *Logged to SQLite Database*")
 
 # --- TAB 2: BATCH CSV LOG SCANNER ---
 with tab2:
@@ -260,7 +260,7 @@ with tab2:
             sus_total = labels.count("SUSPICIOUS LOGIN")
             norm_total = labels.count("NORMAL LOGIN")
             
-            st.success(f"✅ Batch Scan Complete! Scanned **{len(result_df)}** records ({norm_total} Normal, {sus_total} Suspicious) and saved all logs to the SQLite database.")
+            st.success(f" Batch Scan Complete! Scanned **{len(result_df)}** records ({norm_total} Normal, {sus_total} Suspicious) and saved all logs to the SQLite database.")
             st.dataframe(result_df, use_container_width=True)
 
 # --- TAB 3: SQL DATABASE LOGS ---
@@ -275,7 +275,7 @@ with tab3:
         st.metric("Total Saved Records", len(logs_df))
     with col_c:
         st.write("")
-        if st.button("🗑️ Reset Database Logs"):
+        if st.button(" Reset Database Logs"):
             clear_logs()
             st.rerun()
             
@@ -290,7 +290,7 @@ with tab3:
 
 # --- TAB 4: ANALYTICS DASHBOARD ---
 with tab4:
-    st.subheader("📊 System Monitoring Summary")
+    st.subheader(" System Monitoring Summary")
     all_logs = fetch_logs()
     if all_logs.empty:
         st.info("No records in the database yet. Use 'Single Login Analyzer' or 'Batch CSV Log Scanner' first.")
