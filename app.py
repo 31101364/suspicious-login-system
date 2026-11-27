@@ -265,7 +265,7 @@ with tab2:
 
 # --- TAB 3: SQL DATABASE LOGS ---
 with tab3:
-    st.subheader("🗄️ SQLite Database Logs (`login_security.db` -> Table: `login_logs`)")
+    st.subheader("SQLite Database Logs (`login_security.db` -> Table: `login_logs`)")
     logs_df = fetch_logs()
     
     col_a, col_b, col_c = st.columns([2, 1, 1])
