@@ -124,7 +124,7 @@ model, scaler, feature_cols, cat_options, sample_batch_df = load_and_train()
 # ==========================================
 # 3. SYSTEM USER INTERFACE (STREAMLIT)
 # ==========================================
-st.title("🛡️ Suspicious Login Activity Classification System")
+st.title("Suspicious Login Activity Classification System")
 st.markdown("**User Behavior Analytics (UBA) | Random Forest Classifier & SQLite Database**")
 
 tab1, tab2, tab3, tab4 = st.tabs([
