@@ -225,51 +225,132 @@ portal = st.radio(
 st.divider()
 
 # ==============================================================================
-# PORTAL 1: POLISHED & USER-FRIENDLY USER PORTAL
+# PORTAL 1: FULL-WIDTH PROFESSIONAL USER PORTAL (NO EMOJIS, PAPER-ALIGNED)
 # ==============================================================================
 if portal == "User Login Portal":
-    _, col_center, _ = st.columns([1, 1.8, 1])
+    # IF USER IS SIGNED IN -> FULL-WIDTH USER ACCOUNT DASHBOARD
+    if st.session_state.logged_in_user is not None:
+        current_u = st.session_state.logged_in_user
 
-    with col_center:
-        # IF USER IS ALREADY LOGGED IN -> SHOW POLISHED USER DASHBOARD
-        if st.session_state.logged_in_user is not None:
-            current_u = st.session_state.logged_in_user
-            st.toast(f"Signed in as {current_u}", icon="✅")
+        # Top User Bar
+        head_col1, head_col2 = st.columns([5, 1])
+        with head_col1:
+            st.subheader(f"User Account Dashboard — {current_u}")
+            st.caption("Account Management & Personal Session Activity")
+        with head_col2:
+            if st.button("Sign Out", type="primary", use_container_width=True):
+                st.session_state.logged_in_user = None
+                st.rerun()
 
+        st.divider()
+
+        # Fetch user-specific records from SQLite (without exposing Admin AI flags)
+        conn = sqlite3.connect(DB_FILE)
+        user_logs_df = pd.read_sql_query(
+            "SELECT timestamp, browser_type, protocol_type, failed_logins FROM login_logs WHERE username = ? ORDER BY id DESC",
+            conn,
+            params=(current_u,)
+        )
+        user_info_df = pd.read_sql_query(
+            "SELECT created_at FROM users WHERE username = ?",
+            conn,
+            params=(current_u,)
+        )
+        conn.close()
+
+        created_date = user_info_df["created_at"].iloc[0] if not user_info_df.empty else "N/A"
+        total_user_events = len(user_logs_df)
+        last_login_time = user_logs_df["timestamp"].iloc[0] if not user_logs_df.empty else "Just now"
+
+        # 4 Full-Width KPI Metrics
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Signed-In User", current_u)
+        m2.metric("Account Status", "Active")
+        m3.metric("Total Recorded Sessions", total_user_events)
+        m4.metric("Last Activity", last_login_time)
+
+        st.divider()
+
+        # Two-Column Main User Workspace
+        tab_overview, tab_security = st.tabs(["My Sign-In Activity", "Account & Password Settings"])
+
+        with tab_overview:
+            st.markdown("**Personal Session History**")
+            st.caption("Review your recent account sign-in timestamps and device browser records.")
+
+            if not user_logs_df.empty:
+                # Format clean user-facing table (hides Admin ML prediction/confidence scores)
+                display_df = user_logs_df.copy()
+                display_df["Authentication Status"] = display_df["failed_logins"].apply(
+                    lambda x: "Failed Attempt" if x > 0 else "Verified Sign-In"
+                )
+                display_df = display_df[["timestamp", "browser_type", "Authentication Status"]]
+                display_df.columns = ["Timestamp", "Browser Detected", "Status"]
+                st.dataframe(display_df, use_container_width=True, hide_index=True)
+            else:
+                st.info("No recent session history available for this account.")
+
+        with tab_security:
+            col_profile, col_pass = st.columns(2)
+
+            with col_profile:
+                with st.container(border=True):
+                    st.markdown("**Account Profile Details**")
+                    st.write(f"**Username:** {current_u}")
+                    st.write(f"**Role:** Standard End-User")
+                    st.write(f"**Member Since:** {created_date}")
+                    st.write("**Session Monitoring:** Enabled (Automated Background Protection)")
+
+            with col_pass:
+                with st.container(border=True):
+                    st.markdown("**Update Account Password**")
+                    with st.form("change_password_form", border=False):
+                        old_pw = st.text_input("Current Password", type="password")
+                        new_pw = st.text_input("New Password", type="password")
+                        conf_pw = st.text_input("Confirm New Password", type="password")
+                        update_pw_btn = st.form_submit_button("Save New Password", type="primary", use_container_width=True)
+
+                    if update_pw_btn:
+                        if not old_pw or not new_pw:
+                            st.error("All password fields are required.")
+                        elif not verify_user(current_u, old_pw):
+                            st.error("Current password is incorrect.")
+                        elif new_pw != conf_pw:
+                            st.error("New passwords do not match.")
+                        else:
+                            conn = sqlite3.connect(DB_FILE)
+                            c = conn.cursor()
+                            c.execute("UPDATE users SET password = ? WHERE username = ?", (new_pw, current_u))
+                            conn.commit()
+                            conn.close()
+                            st.success("Password updated successfully.")
+
+    # IF NOT SIGNED IN -> CLEAN SPLIT SCREEN (LEFT: SYSTEM OVERVIEW, RIGHT: SIGN IN / REGISTER)
+    else:
+        col_left, col_right = st.columns([1.2, 1])
+
+        with col_left:
+            st.subheader("Enterprise User Access Portal")
+            st.write(
+                "Sign in to access your user workspace and review your personal session history. "
+                "All authentication events are protected by automated behavioral analytics."
+            )
+            st.divider()
+            st.markdown("**Portal Capabilities**")
+            st.markdown(
+                "- **Unified Account Access:** Secure credential verification backed by relational database storage.\n"
+                "- **Personal Activity Log:** Transparent view of your recent sign-in timestamps and browser sessions.\n"
+                "- **Credential Management:** Self-service password updates and account registration."
+            )
+
+        with col_right:
             with st.container(border=True):
-                h_col1, h_col2 = st.columns([3, 1])
-                with h_col1:
-                    st.markdown(f"### 👋 Welcome, `{current_u}`!")
-                    st.caption("Personal User Workspace • Session Authenticated")
-                with h_col2:
-                    if st.button("Sign Out", type="primary", use_container_width=True):
-                        st.session_state.logged_in_user = None
-                        st.rerun()
-
-                st.divider()
-
-                m1, m2, m3 = st.columns(3)
-                m1.metric("Account Role", "Standard User")
-                m2.metric("Session Status", "Active")
-                m3.metric("Auth Method", "Password")
-
-                st.divider()
-                st.markdown("**Recent Session Details**")
-                st.info(f"🕒 **Login Timestamp:** {datetime.now().strftime('%B %d, %Y at %I:%M %p')}")
-
-        # IF NOT LOGGED IN -> SHOW CLEAN CENTERED LOGIN / REGISTER CARD
-        else:
-            with st.container(border=True):
-                st.markdown("### 🔐 User Portal Access")
-                st.caption("Sign in with your credentials or register a new account to continue.")
-
-                auth_tab1, auth_tab2 = st.tabs(["Sign In", "Create Account"])
+                auth_tab1, auth_tab2 = st.tabs(["Sign In", "Register Account"])
 
                 with auth_tab1:
                     with st.form("clean_user_login", border=False):
-                        username = st.text_input("Username", placeholder="e.g., juan.delacruz")
+                        username = st.text_input("Username", placeholder="Enter your username")
                         password = st.text_input("Password", type="password", placeholder="Enter your password")
-                        st.write("")
                         login_submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
 
                     if login_submitted:
@@ -313,11 +394,10 @@ if portal == "User Login Portal":
 
                 with auth_tab2:
                     with st.form("register_user_form", border=False):
-                        new_user = st.text_input("Choose Username", placeholder="e.g., maria.santos")
-                        new_pass = st.text_input("Create Password", type="password", placeholder="Minimum 4 characters")
+                        new_user = st.text_input("Username", placeholder="Choose a username")
+                        new_pass = st.text_input("Password", type="password", placeholder="Create a password")
                         confirm_pass = st.text_input("Confirm Password", type="password", placeholder="Re-enter password")
-                        st.write("")
-                        reg_btn = st.form_submit_button("Register Account", type="primary", use_container_width=True)
+                        reg_btn = st.form_submit_button("Create Account", type="primary", use_container_width=True)
 
                     if reg_btn:
                         if not new_user.strip() or not new_pass:
@@ -326,7 +406,7 @@ if portal == "User Login Portal":
                             st.error("Passwords do not match.")
                         else:
                             if register_user(new_user, new_pass):
-                                st.success(f"Account '{new_user.strip().lower()}' created! Switch to the Sign In tab.")
+                                st.success(f"Account '{new_user.strip().lower()}' created. You may now sign in.")
                             else:
                                 st.error("Username already exists.")
 
