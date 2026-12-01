@@ -18,6 +18,7 @@ DB_FILE = "login_security.db"
 def init_db():
     conn = sqlite3.connect(DB_FILE)
     c = conn.cursor()
+    # Login logs table
     c.execute("""
         CREATE TABLE IF NOT EXISTS login_logs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,13 +38,62 @@ def init_db():
             confidence REAL
         )
     """)
-    # Ensure username column exists if upgrading from older DB
+    # Registered users table
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            username TEXT PRIMARY KEY,
+            password TEXT,
+            created_at TEXT
+        )
+    """)
     c.execute("PRAGMA table_info(login_logs)")
     columns = [col[1] for col in c.fetchall()]
     if "username" not in columns:
         c.execute("ALTER TABLE login_logs ADD COLUMN username TEXT DEFAULT 'system_test'")
+
+    # Seed default accounts if empty
+    c.execute("SELECT COUNT(*) FROM users")
+    if c.fetchone()[0] == 0:
+        default_users = [
+            ("juan.delacruz", "pass123", datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            ("maria.santos", "secure456", datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            ("student01", "ntc2026", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        ]
+        c.executemany("INSERT INTO users (username, password, created_at) VALUES (?, ?, ?)", default_users)
+
     conn.commit()
     conn.close()
+
+def register_user(username, password):
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    try:
+        c.execute(
+            "INSERT INTO users (username, password, created_at) VALUES (?, ?, ?)",
+            (username.strip().lower(), password, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        )
+        conn.commit()
+        return True
+    except sqlite3.IntegrityError:
+        return False
+    finally:
+        conn.close()
+
+def verify_user(username, password):
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    c.execute("SELECT password FROM users WHERE username = ?", (username.strip().lower(),))
+    row = c.fetchone()
+    conn.close()
+    if row and row[0] == password:
+        return True
+    return False
+
+def get_all_users():
+    conn = sqlite3.connect(DB_FILE)
+    df_users = pd.read_sql_query("SELECT username, created_at FROM users ORDER BY created_at DESC", conn)
+    conn.close()
+    return df_users
 
 def log_to_db(row_dict):
     conn = sqlite3.connect(DB_FILE)
@@ -123,24 +173,13 @@ def predict_session(input_df):
     probs = model.predict_proba(scaled)
     return preds, probs
 
-# --- SESSION STATE FOR USER LOGIN TRACKING & PORTAL SWITCHING ---
-if "role" not in st.session_state:
-    st.session_state.role = "User Login Portal"
+# --- SESSION STATE ---
 if "user_attempts" not in st.session_state:
     st.session_state.user_attempts = {}
 if "user_failed" not in st.session_state:
     st.session_state.user_failed = {}
-if "logged_in_user" not in st.session_state:
-    st.session_state.logged_in_user = None
 if "admin_authenticated" not in st.session_state:
     st.session_state.admin_authenticated = False
-
-# Sample user accounts for live demo
-VALID_USERS = {
-    "juan.delacruz": "pass123",
-    "maria.santos": "secure456",
-    "student01": "ntc2026"
-}
 
 # --- TOP NAVIGATION BAR ---
 st.title("Suspicious Login Activity Classification System")
@@ -154,102 +193,124 @@ portal = st.radio(
 st.divider()
 
 # ==============================================================================
-# PORTAL 1: REAL-TIME USER LOGIN PORTAL (CONNECTED TO ADMIN SYSTEM)
+# PORTAL 1: REAL-TIME USER LOGIN & REGISTRATION PORTAL
 # ==============================================================================
 if portal == "User Login Portal":
-    col_login, col_context = st.columns([1.2, 1])
+    col_auth, col_info = st.columns([1.3, 1])
 
-    with col_login:
-        st.subheader("User Account Login")
-        st.write("Sign in to your account. All login behaviors are monitored in real time by the Security Classification System.")
+    with col_auth:
+        auth_tab1, auth_tab2 = st.tabs(["Sign In", "Register New Account"])
 
-        with st.form("real_time_user_login"):
-            username = st.text_input("Username", value="juan.delacruz")
-            password = st.text_input("Password", type="password", placeholder="Enter password (correct: pass123)")
+        # --- TAB 1: USER SIGN IN ---
+        with auth_tab1:
+            st.subheader("User Account Login")
+            st.write("Enter any registered username and password. All login attempts are evaluated in real time.")
 
-            st.markdown("**Session & Network Context (Simulated Environment for Demo)**")
-            c1, c2 = st.columns(2)
-            with c1:
-                ip_rep = st.slider("IP Reputation Risk Score", 0.0, 1.0, 0.15, 0.05)
-                unusual_time = st.selectbox("Login Time Window", ["Regular Hours (0)", "Unusual / Late Night (1)"])
-                browser = st.selectbox("Browser", ["CHROME", "FIREFOX", "EDGE", "SAFARI", "UNKNOWN"])
-            with c2:
-                protocol = st.selectbox("Network Protocol", ["TCP", "UDP", "ICMP"])
-                encryption = st.selectbox("Connection Encryption", ["AES", "DES", "NONE"])
-                packet_size = st.number_input("Packet Size (bytes)", 64, 5000, 500)
+            with st.form("real_time_user_login"):
+                username = st.text_input("Username", placeholder="Enter your username")
+                password = st.text_input("Password", type="password", placeholder="Enter your password")
 
-            login_submitted = st.form_submit_button("Sign In", use_container_width=True)
+                st.markdown("**Session & Network Context (Simulated Environment for Demo)**")
+                c1, c2 = st.columns(2)
+                with c1:
+                    ip_rep = st.slider("IP Reputation Risk Score", 0.0, 1.0, 0.15, 0.05)
+                    unusual_time = st.selectbox("Login Time Window", ["Regular Hours (0)", "Unusual / Late Night (1)"])
+                    browser = st.selectbox("Browser", ["CHROME", "FIREFOX", "EDGE", "SAFARI", "UNKNOWN"])
+                with c2:
+                    protocol = st.selectbox("Network Protocol", ["TCP", "UDP", "ICMP"])
+                    encryption = st.selectbox("Connection Encryption", ["AES", "DES", "NONE"])
+                    packet_size = st.number_input("Packet Size (bytes)", 64, 5000, 500)
 
-        if login_submitted:
-            uname = username.strip().lower()
-            st.session_state.user_attempts[uname] = st.session_state.user_attempts.get(uname, 0) + 1
-            is_valid_password = (uname in VALID_USERS and VALID_USERS[uname] == password)
+                login_submitted = st.form_submit_button("Sign In", use_container_width=True)
 
-            if not is_valid_password:
-                st.session_state.user_failed[uname] = st.session_state.user_failed.get(uname, 0) + 1
+            if login_submitted:
+                uname = username.strip().lower()
+                if not uname or not password:
+                    st.error("Please enter both username and password.")
+                else:
+                    st.session_state.user_attempts[uname] = st.session_state.user_attempts.get(uname, 0) + 1
+                    is_valid_password = verify_user(uname, password)
 
-            total_att = st.session_state.user_attempts[uname]
-            failed_att = st.session_state.user_failed.get(uname, 0)
-            unusual_val = 1 if "1" in unusual_time else 0
-            sess_dur = 45.0 if failed_att >= 3 else 320.0
+                    if not is_valid_password:
+                        st.session_state.user_failed[uname] = st.session_state.user_failed.get(uname, 0) + 1
 
-            # Run Real-Time Random Forest Classification
-            sample_df = pd.DataFrame([{
-                "network_packet_size": packet_size,
-                "protocol_type": protocol,
-                "login_attempts": total_att,
-                "session_duration": sess_dur,
-                "encryption_used": encryption,
-                "ip_reputation_score": ip_rep,
-                "failed_logins": failed_att,
-                "browser_type": browser,
-                "unusual_time_access": unusual_val
-            }])
+                    total_att = st.session_state.user_attempts[uname]
+                    failed_att = st.session_state.user_failed.get(uname, 0)
+                    unusual_val = 1 if "1" in unusual_time else 0
+                    sess_dur = 45.0 if failed_att >= 3 else 320.0
 
-            preds, probs = predict_session(sample_df)
-            pred_label = "SUSPICIOUS LOGIN" if preds[0] == 1 else "NORMAL LOGIN"
-            conf = round(float(probs[0][preds[0]]) * 100, 2)
+                    sample_df = pd.DataFrame([{
+                        "network_packet_size": packet_size,
+                        "protocol_type": protocol,
+                        "login_attempts": total_att,
+                        "session_duration": sess_dur,
+                        "encryption_used": encryption,
+                        "ip_reputation_score": ip_rep,
+                        "failed_logins": failed_att,
+                        "browser_type": browser,
+                        "unusual_time_access": unusual_val
+                    }])
 
-            # Save directly to Admin SQLite Database
-            log_to_db({
-                "username": uname,
-                "source_type": "Live User Login",
-                "network_packet_size": packet_size,
-                "protocol_type": protocol,
-                "login_attempts": total_att,
-                "session_duration": sess_dur,
-                "encryption_used": encryption,
-                "ip_reputation_score": ip_rep,
-                "failed_logins": failed_att,
-                "browser_type": browser,
-                "unusual_time_access": unusual_val,
-                "prediction": pred_label,
-                "confidence": conf
-            })
+                    preds, probs = predict_session(sample_df)
+                    pred_label = "SUSPICIOUS LOGIN" if preds[0] == 1 else "NORMAL LOGIN"
+                    conf = round(float(probs[0][preds[0]]) * 100, 2)
 
-            # Feedback to User + Real-Time Classification Result
-            if not is_valid_password:
-                st.warning(f"Invalid credentials for '{uname}'. Failed attempts recorded: {failed_att}")
-            else:
-                st.success(f"Welcome back, {uname}! Login authenticated.")
+                    log_to_db({
+                        "username": uname,
+                        "source_type": "Live User Login",
+                        "network_packet_size": packet_size,
+                        "protocol_type": protocol,
+                        "login_attempts": total_att,
+                        "session_duration": sess_dur,
+                        "encryption_used": encryption,
+                        "ip_reputation_score": ip_rep,
+                        "failed_logins": failed_att,
+                        "browser_type": browser,
+                        "unusual_time_access": unusual_val,
+                        "prediction": pred_label,
+                        "confidence": conf
+                    })
 
-            if pred_label == "SUSPICIOUS LOGIN":
-                st.error(f"REAL-TIME SECURITY FLAG: {pred_label} (Confidence: {conf}%) — Alert sent to Admin Dashboard.")
-            else:
-                st.info(f"REAL-TIME SECURITY STATUS: {pred_label} (Confidence: {conf}%) — Session logged.")
+                    if not is_valid_password:
+                        st.warning(f"Invalid username or password for '{uname}'. Failed attempts recorded: {failed_att}")
+                    else:
+                        st.success(f"Welcome, {uname}! Login authenticated.")
 
-    with col_context:
-        st.subheader("Demo Test Accounts & Behavior Guide")
+                    if pred_label == "SUSPICIOUS LOGIN":
+                        st.error(f"REAL-TIME SECURITY FLAG: {pred_label} (Confidence: {conf}%) — Alert sent to Admin Dashboard.")
+                    else:
+                        st.info(f"REAL-TIME SECURITY STATUS: {pred_label} (Confidence: {conf}%) — Session logged.")
+
+        # --- TAB 2: REGISTER NEW USER ---
+        with auth_tab2:
+            st.subheader("Create Custom User Account")
+            st.write("Register any username and password to test real-time login monitoring.")
+            with st.form("register_user_form"):
+                new_user = st.text_input("New Username", placeholder="e.g., anne.gelleen")
+                new_pass = st.text_input("New Password", type="password", placeholder="Create a password")
+                confirm_pass = st.text_input("Confirm Password", type="password", placeholder="Re-enter password")
+                reg_btn = st.form_submit_button("Create Account", use_container_width=True)
+
+            if reg_btn:
+                if not new_user.strip() or not new_pass:
+                    st.error("Username and password cannot be empty.")
+                elif new_pass != confirm_pass:
+                    st.error("Passwords do not match.")
+                else:
+                    if register_user(new_user, new_pass):
+                        st.success(f"Account '{new_user.strip().lower()}' created! Switch to the 'Sign In' tab to log in.")
+                    else:
+                        st.error("Username already exists. Please choose another one.")
+
+    with col_info:
+        st.subheader("Registered Accounts & Demo Guide")
+        st.dataframe(get_all_users(), use_container_width=True, hide_index=True)
         st.markdown("""
-        **Valid User Credentials:**
-        * `juan.delacruz` / `pass123`
-        * `maria.santos` / `secure456`
-        * `student01` / `ntc2026`
+        **Default Sample Passwords:** `pass123` (juan.delacruz), `secure456` (maria.santos), `ntc2026` (student01), or use the **Register New Account** tab to create your own.
 
         **How Real-Time Detection Works:**
-        1. **Normal Login:** Enter valid credentials (`juan.delacruz` / `pass123`) with default safe settings. System logs **NORMAL LOGIN**.
-        2. **Brute-Force / Suspicious Login:** Enter wrong passwords 3+ times, OR select **Unusual / Late Night (1)** + high **IP Reputation Risk (0.85)** + **UNKNOWN** browser. System flags **SUSPICIOUS LOGIN** in real time.
-        3. Switch to **Admin Security Dashboard** above to view the live logs and updated graphs.
+        1. **Normal Login:** Sign in with valid credentials and safe defaults $\\rightarrow$ **NORMAL LOGIN**.
+        2. **Suspicious Login:** Enter wrong passwords 3+ times, OR select **Unusual / Late Night (1)** + high **IP Reputation Risk (0.85)** + **UNKNOWN** browser $\\rightarrow$ **SUSPICIOUS LOGIN**.
         """)
         if st.button("Reset Current Session Attempt Counters"):
             st.session_state.user_attempts = {}
@@ -257,7 +318,7 @@ if portal == "User Login Portal":
             st.success("Session counters cleared.")
 
 # ==============================================================================
-# PORTAL 2: ADMIN SECURITY DASHBOARD (CLASSIFICATION SYSTEM + GRAPHS)
+# PORTAL 2: ADMIN SECURITY DASHBOARD
 # ==============================================================================
 else:
     if not st.session_state.admin_authenticated:
@@ -288,7 +349,6 @@ else:
             "Batch CSV Log Scanner"
         ])
 
-        # --- TAB 1: ANALYTICS DASHBOARD (WITH REAL GRAPHS) ---
         with tab1:
             st.subheader("Real-Time Login Security Analytics & Graphs")
             df_all = fetch_logs()
@@ -312,8 +372,7 @@ else:
                 g1, g2 = st.columns(2)
                 with g1:
                     st.markdown("**1. Classification Breakdown (Normal vs. Suspicious)**")
-                    status_counts = df_all["prediction"].value_counts()
-                    st.bar_chart(status_counts, color="#d9534f")
+                    st.bar_chart(df_all["prediction"].value_counts(), color="#d9534f")
 
                 with g2:
                     st.markdown("**2. Login Activity by User Account**")
@@ -331,7 +390,6 @@ else:
                     browser_breakdown = df_all.groupby(["browser_type", "prediction"]).size().unstack(fill_value=0)
                     st.bar_chart(browser_breakdown)
 
-        # --- TAB 2: SQL DATABASE LOGS ---
         with tab2:
             st.subheader("SQLite Database Logs (login_security.db)")
             df_logs = fetch_logs()
@@ -355,7 +413,6 @@ else:
             else:
                 st.info("Database is currently empty.")
 
-        # --- TAB 3: SINGLE LOGIN ANALYZER ---
         with tab3:
             st.subheader("Manual Single Session Behavioral Simulation")
             with st.form("single_analyzer_form"):
@@ -413,7 +470,6 @@ else:
                 else:
                     st.success(f"STATUS: {label} (Confidence: {conf}%) — Logged to SQLite database.")
 
-        # --- TAB 4: BATCH CSV LOG SCANNER ---
         with tab4:
             st.subheader("Batch CSV Log Scanner")
             uploaded_file = st.file_uploader("Upload Login Logs CSV", type=["csv"])
@@ -426,31 +482,4 @@ else:
                         "session_duration", "encryption_used", "ip_reputation_score",
                         "failed_logins", "browser_type", "unusual_time_access"
                     ]
-                    batch_df["encryption_used"] = batch_df["encryption_used"].fillna("AES")
-                    preds, probs = predict_session(batch_df[required_cols])
-
-                    results = []
-                    for i, row in batch_df.iterrows():
-                        lbl = "SUSPICIOUS LOGIN" if preds[i] == 1 else "NORMAL LOGIN"
-                        cnf = round(float(probs[i][preds[i]]) * 100, 2)
-                        uname = row["username"] if "username" in batch_df.columns else f"batch_user_{i+1}"
-                        log_to_db({
-                            "username": uname,
-                            "source_type": "Batch CSV",
-                            "network_packet_size": row["network_packet_size"],
-                            "protocol_type": row["protocol_type"],
-                            "login_attempts": row["login_attempts"],
-                            "session_duration": row["session_duration"],
-                            "encryption_used": row["encryption_used"],
-                            "ip_reputation_score": row["ip_reputation_score"],
-                            "failed_logins": row["failed_logins"],
-                            "browser_type": row["browser_type"],
-                            "unusual_time_access": row["unusual_time_access"],
-                            "prediction": lbl,
-                            "confidence": cnf
-                        })
-                        results.append(lbl)
-
-                    batch_df["Classification_Result"] = results
-                    st.success(f"Scanned and saved {len(batch_df)} records to SQLite database.")
-                    st.dataframe(batch_df, use_container_width=True)
+                    batch_df["encryption_used"] = batch_df
