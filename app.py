@@ -601,6 +601,12 @@ else:
                         })
                         results.append(lbl)
 
-                    batch_df["Classification_Result"] = results
-                    st.success(f"Scanned and saved {len(batch_df)} records to SQLite database.")
+                   batch_df["Classification_Result"] = results
+                    normal_count = results.count("NORMAL LOGIN")
+                    suspicious_count = results.count("SUSPICIOUS LOGIN")
+                    st.success(
+                        f"Batch Scan Complete! Scanned {len(batch_df)} records "
+                        f"({normal_count} Normal, {suspicious_count} Suspicious) "
+                        f"and saved all logs to the SQLite database."
+                    )
                     st.dataframe(batch_df, use_container_width=True)
