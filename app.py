@@ -601,7 +601,7 @@ else:
                         })
                         results.append(lbl)
 
-                   batch_df["Classification_Result"] = results
+                batch_df["Classification_Result"] = results
                     normal_count = results.count("NORMAL LOGIN")
                     suspicious_count = results.count("SUSPICIOUS LOGIN")
                     st.success(
