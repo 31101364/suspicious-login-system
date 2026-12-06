@@ -351,26 +351,11 @@ if portal == "User Login Portal":
                     with st.form("clean_user_login", border=False):
                         username = st.text_input("Username", placeholder="Enter your username")
                         password = st.text_input("Password", type="password", placeholder="Enter your password")
-                  st.markdown(
-            """
-            <style>
-            div[data-testid="stForm"]:has(input[placeholder="Enter your username"]) div[data-testid="stFormSubmitButton"] > button {
-                background-color: #16a34a !important;
-                border-color: #16a34a !important;
-                color: #ffffff !important;
-            }
-            div[data-testid="stForm"]:has(input[placeholder="Enter your username"]) div[data-testid="stFormSubmitButton"] > button:hover {
-                background-color: #15803d !important;
-                border-color: #15803d !important;
-                color: #ffffff !important;
-            }
-            </style>
-            """,
-            unsafe_allow_html=True,
-        )
-        login_submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
-             
-                    if login_submitted:
+                        st.markdown('<style>div[data-testid="stForm"]:has(input[placeholder="Enter your username"]) button{background:#16a34a!important;border-color:#16a34a!important;color:#fff!important}div[data-testid="stForm"]:has(input[placeholder="Enter your username"]) button:hover{background:#15803d!important}</style>', unsafe_allow_html=True)
+                        login_submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
+
+                        if login_submitted:
+                     
                         uname = username.strip().lower()
                         if not uname or not password:
                             st.error("Please enter both username and password.")
