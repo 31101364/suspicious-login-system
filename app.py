@@ -351,7 +351,7 @@ if portal == "User Login Portal":
                     with st.form("clean_user_login", border=False):
                         username = st.text_input("Username", placeholder="Enter your username")
                         password = st.text_input("Password", type="password", placeholder="Enter your password")
-                        st.markdown(
+                  st.markdown(
             """
             <style>
             div[data-testid="stForm"]:has(input[placeholder="Enter your username"]) div[data-testid="stFormSubmitButton"] > button {
