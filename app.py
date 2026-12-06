@@ -345,7 +345,7 @@ if portal == "User Login Portal":
 
         with col_right:
             with st.container(border=True):
-                auth_tab1, auth_tab2 = st.tabs(["Sign In", "Register Account"])
+                auth_tab1, auth_tab2 = st.tabs(["Login", "Register Account"])
 
                 with auth_tab1:
                     with st.form("clean_user_login", border=False):
