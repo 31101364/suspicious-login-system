@@ -356,43 +356,43 @@ if portal == "User Login Portal":
 
                         if login_submitted:
                      
-                        uname = username.strip().lower()
-                        if not uname or not password:
-                            st.error("Please enter both username and password.")
-                        else:
-                            st.session_state.user_attempts[uname] = st.session_state.user_attempts.get(uname, 0) + 1
-                            is_valid_password = verify_user(uname, password)
-
-                            if not is_valid_password:
-                                st.session_state.user_failed[uname] = st.session_state.user_failed.get(uname, 0) + 1
-
-                            total_att = st.session_state.user_attempts[uname]
-                            failed_att = st.session_state.user_failed.get(uname, 0)
-
-                            # Silent background telemetry capture
-                            telemetry = capture_backend_telemetry(failed_att, total_att)
-                            sample_df = pd.DataFrame([telemetry])
-
-                            preds, probs = predict_session(sample_df)
-                            pred_label = "SUSPICIOUS LOGIN" if preds[0] == 1 else "NORMAL LOGIN"
-                            conf = round(float(probs[0][preds[0]]) * 100, 2)
-
-                            # Log silently to Admin SQLite Database
-                            log_record = {
-                                "username": uname,
-                                "source_type": "Live User Portal",
-                                "prediction": pred_label,
-                                "confidence": conf
-                            }
-                            log_record.update(telemetry)
-                            log_to_db(log_record)
-
-                            if not is_valid_password:
-                                st.error("Invalid username or password. Please try again.")
+                            uname = username.strip().lower()
+                            if not uname or not password:
+                                st.error("Please enter both username and password.")
                             else:
-                                st.session_state.user_failed[uname] = 0
-                                st.session_state.logged_in_user = uname
-                                st.rerun()
+                                st.session_state.user_attempts[uname] = st.session_state.user_attempts.get(uname, 0) + 1
+                                is_valid_password = verify_user(uname, password)
+    
+                                if not is_valid_password:
+                                    st.session_state.user_failed[uname] = st.session_state.user_failed.get(uname, 0) + 1
+    
+                                total_att = st.session_state.user_attempts[uname]
+                                failed_att = st.session_state.user_failed.get(uname, 0)
+    
+                                # Silent background telemetry capture
+                                telemetry = capture_backend_telemetry(failed_att, total_att)
+                                sample_df = pd.DataFrame([telemetry])
+    
+                                preds, probs = predict_session(sample_df)
+                                pred_label = "SUSPICIOUS LOGIN" if preds[0] == 1 else "NORMAL LOGIN"
+                                conf = round(float(probs[0][preds[0]]) * 100, 2)
+    
+                                # Log silently to Admin SQLite Database
+                                log_record = {
+                                    "username": uname,
+                                    "source_type": "Live User Portal",
+                                    "prediction": pred_label,
+                                    "confidence": conf
+                                }
+                                log_record.update(telemetry)
+                                log_to_db(log_record)
+    
+                                if not is_valid_password:
+                                    st.error("Invalid username or password. Please try again.")
+                                else:
+                                    st.session_state.user_failed[uname] = 0
+                                    st.session_state.logged_in_user = uname
+                                    st.rerun()
 
                 with auth_tab2:
                     with st.form("register_user_form", border=False):
